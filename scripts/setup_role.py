@@ -18,6 +18,26 @@ with psycopg.connect("") as conn:
         "GRANT SELECT, INSERT, UPDATE, DELETE ON airports, airlines, aircraft, seats, flights, flight_seats, customers, passengers TO flight_app"
     )
     conn.execute("GRANT SELECT ON bookings, booking_items TO flight_app")
+    # Reports need read-only access to financial data and prepared views.
+    for relation in (
+        "payments",
+        "tickets",
+        "refunds",
+        "v_flight_availability",
+        "v_booking_summary",
+        "mv_daily_sales",
+    ):
+        if (
+            conn.execute("SELECT to_regclass(%s)", ("public." + relation,)).fetchone()[
+                0
+            ]
+            is not None
+        ):
+            conn.execute(
+                sql.SQL("GRANT SELECT ON {} TO flight_app").format(
+                    sql.Identifier("public", relation)
+                )
+            )
     for table in (
         "airports",
         "airlines",
