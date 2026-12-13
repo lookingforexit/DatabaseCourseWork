@@ -25,7 +25,7 @@ def create_app(engine=None):
         },
         lifespan=lifespan,
         description="Учебный локальный API. Даты поиска — UTC, цены — RUB. "
-        "Оплата реализована без внешнего банка. Отмена и SQL отчётов пока не реализованы.",
+        "Оплата и возврат учитываются без внешнего банка. SQL отчётов пока не реализованы.",
     )
     install_handlers(application)
     for router in (

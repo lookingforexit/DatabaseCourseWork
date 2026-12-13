@@ -225,15 +225,6 @@ def test_input_and_foreign_key_errors(client, example):
     assert client.post("/bookings", json=payload).status_code == 201
 
 
-def test_cancellation_not_implemented(client, example):
-    payload, _, _ = example
-    bid = client.post("/bookings", json=payload).json()["booking_id"]
-    result = client.post(f"/bookings/{bid}/cancel")
-    assert result.status_code == 503
-    assert result.json()["error"]["code"] == "dependency_unavailable"
-    assert client.get(f"/bookings/{bid}").json()["status"] == "pending"
-
-
 def test_report_adapter(client, example, tmp_path, monkeypatch):
     monkeypatch.setattr(reports, "REPORT_DIR", tmp_path)
     params = {"date_from": "2020-01-01", "date_to": "2100-01-01", "limit": 1}
