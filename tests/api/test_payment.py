@@ -42,7 +42,7 @@ def test_payment_unavailable(payment_client, payment_booking, state, expected):
     bid, payload = payment_booking
     with psycopg.connect("") as conn:
         if state == "cancelled":
-            conn.execute("UPDATE bookings SET status='cancelled' WHERE id=%s", (bid,))
+            conn.execute("SELECT * FROM cancel_booking(%s)", (bid,))
         elif state == "inactive":
             conn.execute(
                 "UPDATE booking_items SET active=false WHERE booking_id=%s", (bid,)
