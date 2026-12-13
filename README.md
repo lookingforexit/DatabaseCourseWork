@@ -1,0 +1,186 @@
+# Сервис бронирования авиабилетов
+
+Первый логический блок: запуск через Docker Compose, первоначальная схема БД,
+CRUD и бронирование одного места с защитой от конкурентной покупки.
+Проверено 13.12.2026: 29 тестов прошли в Compose на PostgreSQL 17.
+Оплата, отмена и аналитические отчёты в этот завершённый блок не входят:
+для них подготовлены только API-адаптеры, соответствующий SQL ещё не реализован.
+
+Часть участника 2: Python API, CRUD, транзакционные адаптеры,
+Swagger, обработка ошибок, Docker Compose и автоматические проверки.
+
+Подробный пошаговый план для каждого участника: [docs/TEAM_GUIDE.md](docs/TEAM_GUIDE.md).
+
+## Запуск
+
+Нужны Docker и Docker Compose. Команды из корня проекта.
+Локальный `.env` уже создан и исключён из Git. В новом клоне создайте его:
+
+```bash
+python3 - <<'PY'
+from pathlib import Path
+import secrets
+p = Path('.env')
+if p.exists():
+    raise SystemExit('.env уже существует — сохраняем его')
+p.write_text('DB_PASSWORD='+secrets.token_hex(24)+'\n'
+             +'APP_DB_PASSWORD='+secrets.token_hex(24)+'\n')
+p.chmod(0o600)
+PY
+docker compose up --build -d api
+docker compose run --rm seed
+```
+
+Swagger: http://localhost:8000/docs. OpenAPI: http://localhost:8000/openapi.json.
+API доступен только на 127.0.0.1:8000. Секреты не включаются в Docker-образ.
+Порядок запуска: готовность PostgreSQL → миграции и права → API.
+
+```bash
+docker compose logs --tail=100 api migrate
+docker compose down
+```
+
+`down` сохраняет volume с данными. Для существующего volume пароль владельца
+не меняется заменой `.env`: сохраните исходный пароль или измените его в БД.
+После изменения SQL-функций пересоздайте migrate для повторной настройки прав:
+
+```bash
+docker compose run --build --rm migrate
+docker compose up --build -d api
+```
+
+## Что реализовано
+
+- CRUD `/airports`, `/airlines`, `/aircraft`, `/seats`, `/flights`, `/customers`, `/passengers`.
+- Для каждой сущности: POST, GET коллекции, GET/PUT/DELETE по id. PUT — полная замена.
+- Поиск q, разрешённая сортировка sort/direction, limit/offset.
+- Поиск рейсов по аэропортам и дате UTC.
+- GET/POST `/flights/{id}/seats`, PUT/DELETE `/flights/{id}/seats/{seat_id}`.
+- POST/GET `/bookings`, GET `/bookings/{id}`.
+- POST `/bookings/{id}/payment` и `/bookings/{id}/cancel`: адаптеры SQL-функций.
+- GET `/reports` и GET `/reports/{name}`: адаптеры восьми SQL-отчётов.
+- Понятные ошибки БД, транзакции с откатом, ограниченная роль приложения.
+
+Оплата и отмена требуют функций участника 1, которых пока нет в миграциях.
+До их установки возвращается 503, статус бронирования не изменяется.
+SQL восьми отчётов предоставляет участник 3; отсутствующий отчёт возвращает 503.
+Точный контракт и задачи интеграции: [docs/contracts/integration.md](docs/contracts/integration.md).
+
+## Пример работы
+
+```bash
+curl 'http://localhost:8000/flights?origin=SVO&destination=LED&sort=departure_at&direction=asc&limit=20&offset=0'
+curl 'http://localhost:8000/flights/1/seats?available=true'
+curl -X POST http://localhost:8000/customers \
+  -H 'Content-Type: application/json' -d '{"email":"student@example.test"}'
+curl -X POST http://localhost:8000/passengers \
+  -H 'Content-Type: application/json' \
+  -d '{"full_name":"Иван Иванов","document_number":"TEST-001"}'
+curl -X POST http://localhost:8000/bookings \
+  -H 'Content-Type: application/json' \
+  -d '{"customer_id":1,"flight_id":1,"passenger_id":1,"seat_id":1}'
+curl http://localhost:8000/bookings/1
+```
+
+Используйте идентификаторы из ответов, а не предполагаемые единицы.
+Первое бронирование — 201, повтор того же места — 409. Пример успешного ответа:
+
+```json
+{"booking_id":1,"status":"pending","total_amount":"5000.00"}
+```
+
+Коллекции возвращают объект, а не массив:
+
+```json
+{"items":[],"total":0,"limit":20,"offset":0}
+```
+
+После установки функций участником 1:
+
+```bash
+curl -X POST http://localhost:8000/bookings/1/payment \
+  -H 'Content-Type: application/json' -d '{"payment_reference":"demo-payment-001"}'
+curl -X POST http://localhost:8000/bookings/1/cancel
+```
+
+Отчёты:
+
+```bash
+curl http://localhost:8000/reports
+curl 'http://localhost:8000/reports/occupancy?date_from=2026-01-01&date_to=2026-12-31&limit=20'
+```
+
+## Автоматическая демонстрация
+
+```bash
+docker compose exec api python scripts/demo/api.py
+# После установки оплаты/отмены:
+docker compose exec api python scripts/demo/api.py --full
+```
+
+Скрипт выбирает свободное место DEMO-рейса, создаёт покупателя и пассажира,
+бронирует место и читает результат. Данные сохраняются. DEMO содержит два места;
+повторный запуск seed не снимает существующие брони. Добавьте места/рейсы через API,
+если демо-места закончились. Генератор не переносит дату существующего рейса.
+
+## Тесты
+
+```bash
+docker compose --project-name flight-coursework-check run --build --rm test
+docker compose --project-name flight-coursework-check down
+```
+
+Используйте отдельное имя проекта: тесты создают данные и временные функции-контракты.
+Не запускайте их на рабочей БД. Тесты включают CRUD, пагинацию, поиск, валидацию,
+конфликты, откат, бронирование двумя подключениями, безопасные ошибки и OpenAPI.
+Оплата/отмена проверяются на временных SQL-дублёрах только на соответствие интерфейсу;
+это не тесты реальных финансовых операций. Тесты не заменяют функции участника 1,
+если они уже установлены. Полный бизнес-цикл нужно проверить после их интеграции.
+
+Без Docker нужны PostgreSQL, Python 3.12 и переменные PGHOST, PGPORT, PGDATABASE,
+PGUSER, PGPASSWORD (владелец тестовой БД), APP_DB_PASSWORD (роль приложения):
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+export PYTHONPATH=src:.
+.venv/bin/alembic upgrade head
+.venv/bin/python scripts/setup_role.py
+.venv/bin/python -m pytest -q
+```
+
+Для локального запуска API укажите PGUSER=flight_app и соответствующий PGPASSWORD,
+затем `.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000`.
+Переменные `.env` автоматически читает Compose; Python их сам не загружает.
+
+Все зависимости с точными версиями перечислены в `requirements.txt`.
+Этот файл используется и локально, и при сборке Docker. Проверка стиля:
+
+```bash
+.venv/bin/ruff check src tests/api tests/unit scripts/setup_role.py scripts/demo
+.venv/bin/ruff format --check src tests/api tests/unit scripts/setup_role.py scripts/demo
+```
+
+## Как устроена ваша часть
+
+- `src/app/main.py` — сборка приложения, запуск/закрытие пула подключений.
+- `api/routes/` — HTTP, параметры и response models.
+- `schemas/` — Pydantic: формат, длины, часовые пояса, денежные значения.
+- `services/` — границы транзакций и проверка результатов SQL-функций.
+- `repositories/` — параметризованные SQL-запросы; commit здесь запрещён.
+- `analytics/reports.py` — реестр отчётов и чтение доверенных SQL-файлов.
+- `core/errors.py` — единые ошибки без SQL, секретов и паспортных данных.
+- `db/` — подключение и внедрение engine в обработчики.
+
+`with engine.begin()` фиксирует успешную операцию и откатывает ошибочную.
+Имена сортируемых колонок выбираются из серверного списка, значения передаются
+параметрами. Бизнес-инварианты защищает БД. Статусы бронирования нельзя произвольно
+изменять через CRUD. Для учебного локального API аутентификация не реализована.
+
+## Следующие действия команды
+
+Участник 1: SQL оплаты/отмены по контракту, групповые бронирования по новой схеме,
+триггеры, аудит, миграция с сохранением данных, полные бизнес-тесты.
+Участник 3: восемь SQL-файлов, VIEW/MATERIALIZED VIEW, генератор 1000/100000 строк,
+импорт, тесты аналитики и EXPLAIN. Участник 2: после поставки этих компонентов
+выполнить демонстрацию `--full` и общие интеграционные проверки.
