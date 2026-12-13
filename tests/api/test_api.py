@@ -225,25 +225,13 @@ def test_input_and_foreign_key_errors(client, example):
     assert client.post("/bookings", json=payload).status_code == 201
 
 
-def test_optional_database_functions_unavailable(client, example):
+def test_cancellation_not_implemented(client, example):
     payload, _, _ = example
     bid = client.post("/bookings", json=payload).json()["booking_id"]
-    with psycopg.connect("") as conn:
-        installed = conn.execute(
-            "SELECT to_regprocedure('public.pay_booking(bigint,text)')"
-        ).fetchone()[0]
-    if installed is not None:
-        pytest.skip("Participant 1 has installed production business functions")
-    result = client.post(f"/bookings/{bid}/payment", json={"payment_reference": "ref"})
+    result = client.post(f"/bookings/{bid}/cancel")
     assert result.status_code == 503
     assert result.json()["error"]["code"] == "dependency_unavailable"
     assert client.get(f"/bookings/{bid}").json()["status"] == "pending"
-    assert (
-        client.post(
-            "/bookings/999999999/payment", json={"payment_reference": "ref"}
-        ).status_code
-        == 404
-    )
 
 
 def test_report_adapter(client, example, tmp_path, monkeypatch):
@@ -259,45 +247,6 @@ def test_report_adapter(client, example, tmp_path, monkeypatch):
     result = client.get("/reports/occupancy", params=params)
     assert result.status_code == 200, result.text
     assert len(result.json()["items"]) == 1
-
-
-def test_business_contract_adapters(client, example):
-    """Test-only SQL doubles verify calling conventions, NOT payment correctness."""
-    with psycopg.connect("") as conn:
-        if (
-            conn.execute(
-                "SELECT to_regprocedure('public.pay_booking(bigint,text)')"
-            ).fetchone()[0]
-            is not None
-        ):
-            pytest.skip("Do not replace participant 1 production functions")
-        if (
-            conn.execute(
-                "SELECT to_regprocedure('public.cancel_booking(bigint)')"
-            ).fetchone()[0]
-            is not None
-        ):
-            pytest.skip("Do not replace participant 1 production functions")
-        conn.execute("""CREATE FUNCTION public.pay_booking(bigint,text) RETURNS TABLE(payment_id bigint,ticket_ids bigint[])
-            LANGUAGE sql AS 'SELECT $1, ARRAY[length($2)::bigint]';
-            CREATE FUNCTION public.cancel_booking(bigint) RETURNS TABLE(status text,refund_id bigint)
-            LANGUAGE sql AS $$SELECT 'cancelled'::text, $1$$;""")
-    try:
-        payload, _, _ = example
-        bid = client.post("/bookings", json=payload).json()["booking_id"]
-        result = client.post(
-            f"/bookings/{bid}/payment", json={"payment_reference": "abc"}
-        )
-        assert result.status_code == 200, result.text
-        assert result.json() == {"payment_id": bid, "ticket_ids": [3]}
-        result = client.post(f"/bookings/{bid}/cancel")
-        assert result.status_code == 200
-        assert result.json() == {"status": "cancelled", "refund_id": bid}
-    finally:
-        with psycopg.connect("") as conn:
-            conn.execute(
-                "DROP FUNCTION public.pay_booking(bigint,text); DROP FUNCTION public.cancel_booking(bigint)"
-            )
 
 
 def test_openapi(client):

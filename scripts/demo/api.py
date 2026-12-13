@@ -11,7 +11,7 @@ def main():
     parser.add_argument(
         "--full",
         action="store_true",
-        help="Also pay/cancel; requires participant 1 SQL functions",
+        help="Also pay/cancel; requires the cancellation SQL function",
     )
     args = parser.parse_args()
     with httpx.Client(base_url=args.base_url, timeout=20) as client:
@@ -63,7 +63,7 @@ def main():
             print("Отмена:", request("POST", f"/bookings/{bid}/cancel"))
         else:
             print(
-                "Бронирование сохранено. Для оплаты и отмены установите функции БД и используйте --full."
+                "Бронирование сохранено. Оплата доступна через API. Режим --full требует реализации отмены."
             )
 
 
