@@ -2,10 +2,10 @@ from decimal import Decimal
 from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel
-from app.db.dependencies import get_engine
+from app.database import get_engine
 from app.repositories import flight_seats, catalog
 from app.schemas.entities import FlightSeat, SeatPrice, PositiveId, Page
-from app.services.catalog import require
+from app.errors import require
 
 router = APIRouter(prefix="/flights/{flight_id}/seats", tags=["flight seats"])
 

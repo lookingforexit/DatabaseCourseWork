@@ -1,4 +1,4 @@
-"""Run after seeding: python scripts/demo/api.py [--base-url URL] [--full]."""
+"""Run after seeding: python scripts/demo.py [--base-url URL] [--full]."""
 
 import argparse
 from uuid import uuid4

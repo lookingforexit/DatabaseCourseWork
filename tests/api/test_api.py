@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import URL, create_engine
 
 from app.main import create_app
-from app.analytics import reports
+from app import reports
 from tests.transactions.test_booking import module
 
 

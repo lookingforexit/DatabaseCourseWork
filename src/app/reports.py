@@ -2,9 +2,9 @@
 
 from pathlib import Path
 from sqlalchemy import text
-from app.core.errors import DomainError
+from app.errors import DomainError
 
-REPORT_DIR = Path(__file__).resolve().parents[3] / "database/sql/reports"
+REPORT_DIR = Path(__file__).resolve().parents[2] / "database/sql/reports"
 REPORTS = {
     "availability": "Доступность и цены рейсов",
     "occupancy": "Заполняемость рейсов",

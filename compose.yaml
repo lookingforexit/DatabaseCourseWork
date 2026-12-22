@@ -13,9 +13,7 @@ services:
       timeout: 3s
       retries: 30
   migrate:
-    build:
-      context: .
-      dockerfile: deploy/Dockerfile
+    build: .
     environment: &owner_env
       PGHOST: db
       PGDATABASE: flights
@@ -27,9 +25,7 @@ services:
       db:
         condition: service_healthy
   api:
-    build:
-      context: .
-      dockerfile: deploy/Dockerfile
+    build: .
     environment:
       PGHOST: db
       PGDATABASE: flights
@@ -47,19 +43,15 @@ services:
         condition: service_completed_successfully
   seed:
     profiles: [tools]
-    build:
-      context: .
-      dockerfile: deploy/Dockerfile
+    build: .
     environment: *owner_env
-    command: python scripts/seed/demo.py
+    command: python scripts/seed_demo.py
     depends_on:
       migrate:
         condition: service_completed_successfully
   test:
     profiles: [tools]
-    build:
-      context: .
-      dockerfile: deploy/Dockerfile
+    build: .
     environment: *owner_env
     command: python -m pytest -q
     depends_on:

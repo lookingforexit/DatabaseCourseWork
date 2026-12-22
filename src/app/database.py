@@ -1,5 +1,7 @@
 import os
 
+from fastapi import Request
+
 from sqlalchemy import URL, create_engine
 
 
@@ -17,3 +19,7 @@ def make_engine():
         pool_timeout=5,
         connect_args={"connect_timeout": 5},
     )
+
+
+def get_engine(request: Request):
+    return request.app.state.engine

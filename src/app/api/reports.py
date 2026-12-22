@@ -3,9 +3,9 @@ from decimal import Decimal
 from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from app.analytics import reports
-from app.core.errors import DomainError
-from app.db.dependencies import get_engine
+from app import reports
+from app.errors import DomainError
+from app.database import get_engine
 from app.schemas.entities import PositiveId
 
 router = APIRouter(prefix="/reports", tags=["reports"])

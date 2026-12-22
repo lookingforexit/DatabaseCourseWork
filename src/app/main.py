@@ -1,9 +1,9 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from sqlalchemy import text
-from app.api.routes import bookings, catalog, flight_seats, reports
-from app.core.errors import install_handlers
-from app.db.connection import make_engine
+from app.api import bookings, catalog, flight_seats, reports
+from app.errors import install_handlers
+from app.database import make_engine
 from app.schemas.errors import ErrorEnvelope
 
 

@@ -12,9 +12,9 @@ from pathlib import Path
 import statistics
 
 from sqlalchemy import text
-from app.db.connection import make_engine
+from app.database import make_engine
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 INDEXES = {
     "idx_booking_items_booking": "CREATE INDEX idx_booking_items_booking ON booking_items(booking_id)",
     "idx_booking_items_passenger": "CREATE INDEX idx_booking_items_passenger ON booking_items(passenger_id, booking_id)",
@@ -159,7 +159,7 @@ def run(date_from, date_to, repeats, output):
                 )
                 before_queries = {
                     "availability": (
-                        ROOT / "scripts/benchmarks/baseline_availability.sql"
+                        ROOT / "scripts/baseline_availability.sql"
                     )
                     .read_text()
                     .strip()

@@ -12,3 +12,4 @@ __pycache__
 .agents
 .codex
 .aws
+benchmark-results

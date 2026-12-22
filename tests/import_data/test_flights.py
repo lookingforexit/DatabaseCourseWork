@@ -4,7 +4,7 @@ from uuid import uuid4
 import psycopg
 import pytest
 
-from scripts.import_data.flights import COLUMNS, ImportFailure, import_flights
+from scripts.import_flights import COLUMNS, ImportFailure, import_flights
 
 
 def row_for(conn, bid):

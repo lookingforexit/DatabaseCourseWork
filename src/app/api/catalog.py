@@ -2,10 +2,10 @@ from datetime import date
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import create_model
-from app.db.dependencies import get_engine
+from app.database import get_engine
 from app.repositories import catalog
 from app.schemas.entities import Page, PositiveId
-from app.services import catalog as service
+from app.errors import require
 
 router = APIRouter()
 
@@ -20,16 +20,22 @@ def register(table, resource):
     sort_type = Literal[tuple(("id", *resource.columns))]
 
     def create(payload: model, engine=Depends(get_engine)):
-        return service.create(engine, table, payload.model_dump())
+        with engine.begin() as conn:
+            return dict(catalog.insert(conn, table, payload.model_dump()))
 
     def get(item_id: PositiveId, engine=Depends(get_engine)):
-        return service.get(engine, table, item_id)
+        with engine.connect() as conn:
+            return dict(require(catalog.fetch_one(conn, table, item_id)))
 
     def replace(item_id: PositiveId, payload: model, engine=Depends(get_engine)):
-        return service.replace(engine, table, item_id, payload.model_dump())
+        with engine.begin() as conn:
+            return dict(
+                require(catalog.update(conn, table, item_id, payload.model_dump()))
+            )
 
     def remove(item_id: PositiveId, engine=Depends(get_engine)):
-        service.remove(engine, table, item_id)
+        with engine.begin() as conn:
+            require(catalog.delete(conn, table, item_id))
         return Response(status_code=204)
 
     def listing(

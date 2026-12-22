@@ -13,6 +13,12 @@ class DomainError(Exception):
         self.status, self.code, self.message = status, code, message
 
 
+def require(row):
+    if row is None:
+        raise DomainError(404, "not_found", "Запись не найдена")
+    return row
+
+
 def response(status, code, message, details=None):
     return JSONResponse(
         status_code=status,

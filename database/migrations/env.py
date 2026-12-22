@@ -1,5 +1,5 @@
 from alembic import context
-from app.db.connection import make_engine
+from app.database import make_engine
 
 with make_engine().connect() as connection:
     context.configure(connection=connection)

@@ -10,7 +10,7 @@ import psycopg
 from psycopg import sql
 import pytest
 
-from scripts.seed.generate import generate, TABLES
+from scripts.generate_data import generate, TABLES
 
 
 def test_generator_reproducible_and_non_destructive():
